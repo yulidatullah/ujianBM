@@ -816,6 +816,7 @@ body::after{
         <label class="text-sm">Username / NIS<input id="stUsername" required class="border p-3 rounded-xl w-full mt-1"></label>
         <label class="text-sm">Nama Siswai<input id="stName" required class="border p-3 rounded-xl w-full mt-1"></label>
         <label class="text-sm">Kelas<select id="stClass" required class="border p-3 rounded-xl w-full mt-1"><option value="">Memuat kelas...</option></select></label>
+        <label class="text-sm">Jenis Kelamin<select id="stGender" required class="border p-3 rounded-xl w-full mt-1"><option value="">Pilih Jenis Kelamin</option><option value="Perempuan">Perempuan</option><option value="Laki-laki">Laki-laki</option></select></label>
         <label class="text-sm">Password <span class="text-xs text-gray-400">(kosongkan saat edit jika tidak diganti)</span><input id="stPassword" type="password" class="border p-3 rounded-xl w-full mt-1"></label>
         <label class="text-sm">Status<select id="stStatus" class="border p-3 rounded-xl w-full mt-1"><option value="Active">Aktif</option><option value="Inactive">Nonaktif</option></select></label>
         <div class="md:col-span-2 flex justify-end gap-3"><button type="button" onclick="closeRecordModal()" class="px-5 py-3 bg-gray-100 rounded-xl">Batal</button><button id="btnSaveStudent" class="px-5 py-3 bg-primary text-white rounded-xl font-semibold">Simpan Siswa</button></div>
@@ -829,10 +830,7 @@ body::after{
         <label class="text-sm">Tingkat
           <select id="clLevel" required class="border p-3 rounded-xl w-full mt-1"></select>
         </label>
-        <label class="text-sm md:col-span-2">Rombongan Belajar
-          <select id="clSection" required class="border p-3 rounded-xl w-full mt-1"></select>
-          <span class="text-xs text-gray-500">Contoh nama kelas yang dibuat: VII-A, VII-B, VIII-A, X-A.</span>
-        </label>
+        <p class="text-xs text-gray-500 md:col-span-2">Nama kelas menggunakan tingkat saja, misalnya VII, VIII, IX, X, XI, atau XII.</p>
         <div class="md:col-span-2 flex justify-end gap-3"><button type="button" onclick="closeRecordModal()" class="px-5 py-3 bg-gray-100 rounded-xl">Batal</button><button id="btnSaveClass" class="px-5 py-3 bg-primary text-white rounded-xl font-semibold">Simpan Kelas</button></div>
       </form>
       <form id="questionRecordForm" class="hide grid grid-cols-1 md:grid-cols-2 gap-4" onsubmit="saveQuestion(event)">
@@ -1301,7 +1299,7 @@ body::after{
 function downloadTemplate(jenjang) {
   let data = [], filename = "";
   if (currentUploadType === "Siswa") {
-    data = [["Username", "Password", "Name", "ClassID"],["siswa01", "pass12345", "Budi Santoso", "VII A"]];
+    data = [["Username", "Password", "Name", "Gender", "ClassID"],["siswa01", "pass12345", "Budi Santoso", "Laki-laki", "VII"]];
     filename = "Template_Upload_Siswa.xlsx";
   } else if (currentUploadType === "Soal") {
     const isSMP = String(jenjang || 'SMA').toUpperCase() === 'SMP';
@@ -1309,8 +1307,8 @@ function downloadTemplate(jenjang) {
     if (!isSMP) base.push("OptE");
     base.push("AnswerKey","Points","ImageURL");
     const sample = isSMP
-      ? ["SMP","Matematika","PG","VII A","Berapakah hasil \\(2^3\\)?","6","8","9","10","8",1,""]
-      : ["SMA","Matematika","PG","X A","Jika \\(f(x)=x^2\\), nilai \\(f(3)\\) adalah ...","6","8","9","10","12","9",1,""];
+      ? ["SMP","Matematika","PG","VII","Berapakah hasil \\(2^3\\)?","6","8","9","10","8",1,""]
+      : ["SMA","Matematika","PG","X","Jika \\(f(x)=x^2\\), nilai \\(f(3)\\) adalah ...","6","8","9","10","12","9",1,""];
     data = [base,sample];
     filename = "Template_Soal_"+ (isSMP?'SMP':'SMA') + ".xlsx";
   } else { data=[["Kolom1","Kolom2"],["Data1","Data2"]];filename="Template_Upload.xlsx"; }
@@ -1397,10 +1395,10 @@ function downloadTemplate(jenjang) {
             if (!question.subject || !question.text) throw new Error(`Baris ${index + 2}: mata pelajaran dan teks soal wajib diisi.`);
             if ([question.optA, question.optB, question.optC, question.optD].some(v => !v)) throw new Error(`Baris ${index + 2}: pilihan A sampai D wajib diisi.`);
             const normalizedClass = String(question.classId || 'Semua').toUpperCase().replace(/\s+/g, '-');
-            const isSMP = /^(VII|VIII|IX)(-|$)/.test(normalizedClass);
-            const isSMA = /^(XII|XI|X)(-|$)/.test(normalizedClass);
+            const isSMP = /^(VII|VIII|IX)$/.test(normalizedClass);
+            const isSMA = /^(X|XI|XII)$/.test(normalizedClass);
             if (!isSMP && !question.optE) throw new Error(`Baris ${index + 2}: pilihan E wajib diisi untuk soal SMA atau kelas Semua.`);
-            if (question.classId.toLowerCase() !== 'semua' && !isSMP && !isSMA) throw new Error(`Baris ${index + 2}: format kelas tidak dikenali. Gunakan VII-A sampai IX-A untuk SMP atau X-A sampai XII-A untuk SMA.`);
+            if (question.classId.toLowerCase() !== 'semua' && !isSMP && !isSMA) throw new Error(`Baris ${index + 2}: format kelas tidak dikenali. Gunakan VII, VIII, IX untuk SMP atau X, XI, XII untuk SMA.`);
             if (!['PG', 'MCMA'].includes(type)) throw new Error(`Baris ${index + 2}: QuestionType harus PG atau MCMA.`);
             if (!rawKey || (type === 'MCMA' && answerKey === '[]')) throw new Error(`Baris ${index + 2}: kunci jawaban belum diisi dengan benar.`);
             if (type === 'PG' && rawKey.includes('|')) throw new Error(`Baris ${index + 2}: soal PG hanya boleh memiliki satu kunci jawaban.`);
@@ -1439,9 +1437,12 @@ function downloadTemplate(jenjang) {
             const username = clean(get('Username', 'NIS'));
             const password = String(get('Password') == null ? '' : get('Password'));
             const full_name = clean(get('Name', 'FullName', 'Full Name', 'Nama', 'Nama Siswa'));
+            const genderRaw = clean(get('Gender', 'Jenis Kelamin', 'JenisKelamin')).toLowerCase();
+            const gender = ['perempuan', 'p', 'female'].includes(genderRaw) ? 'Perempuan'
+              : ['laki-laki', 'laki laki', 'l', 'male'].includes(genderRaw) ? 'Laki-laki' : '';
             const classRaw = clean(get('ClassID', 'ClassId', 'Class ID', 'Kelas'));
-            const class_id = classRaw.replace(/\s+/g, '-');
-            return { username, password, full_name, class_id, rowNumber: index + 2 };
+            const class_id = classRaw.toUpperCase().replace(/\s+/g, '');
+            return { username, password, full_name, gender, class_id, rowNumber: index + 2 };
           });
 
           if (!normalizedRows.length) throw new Error('Tidak ada data siswa yang dapat diimpor.');
@@ -1471,7 +1472,8 @@ function downloadTemplate(jenjang) {
                   action: 'update-by-username',
                   username: student.username,
                   full_name: student.full_name,
-                  class_id: student.class_id
+                  class_id: student.class_id,
+                  gender: student.gender
                 }, 'manage-students');
                 if (updateResult.restored) restoredCount++;
                 else if (updateResult.profile_recreated) reconnectedCount++;
@@ -1492,6 +1494,13 @@ function downloadTemplate(jenjang) {
                   full_name: student.full_name,
                   class_id: student.class_id
                 }, 'create-student');
+                await callStudentFunction({
+                  action: 'update-by-username',
+                  username: student.username,
+                  full_name: student.full_name,
+                  class_id: student.class_id,
+                  gender: student.gender
+                }, 'manage-students');
                 createdCount++;
               }
             } catch (err) {
@@ -1924,20 +1933,6 @@ function tampilkanFooterHakcipta(tampilkan) {
       });
     }
 
-    function populateClassSections() {
-      const sectionSelect = document.getElementById('clSection');
-      sectionSelect.innerHTML = '';
-      const sections = [];
-      for (let i = 0; i < 26; i++) sections.push(String.fromCharCode(65 + i));
-      for (let i = 0; i < 26; i++) sections.push('A' + String.fromCharCode(65 + i));
-      sections.forEach(section => {
-        const option = document.createElement('option');
-        option.value = section;
-        option.textContent = `Rombel ${section}`;
-        sectionSelect.appendChild(option);
-      });
-    }
-
     function openClassForm() {
       document.getElementById('recordModalTitle').innerText = 'Tambah Kelas';
       document.getElementById('studentRecordForm').classList.add('hide');
@@ -1945,9 +1940,7 @@ function tampilkanFooterHakcipta(tampilkan) {
       document.getElementById('classRecordForm').classList.remove('hide');
       document.getElementById('clSchoolLevel').value = 'SMP';
       updateClassGradeOptions();
-      populateClassSections();
       document.getElementById('clLevel').value = 'VII';
-      document.getElementById('clSection').value = 'A';
       document.getElementById('btnSaveClass').innerText = 'Simpan Kelas';
       document.getElementById('recordModal').classList.remove('hide');
     }
@@ -1955,17 +1948,12 @@ function tampilkanFooterHakcipta(tampilkan) {
     async function saveClass(e) {
       e.preventDefault();
       const level = document.getElementById('clLevel').value;
-      const section = document.getElementById('clSection').value;
       const btn = document.getElementById('btnSaveClass');
       btn.disabled = true;
       btn.innerText = 'Menyimpan...';
 
       try {
-        const result = await callClassFunction({
-          action: 'create',
-          level,
-          section
-        });
+        const result = await callClassFunction({ action: 'create', level });
         showToast(result.message || 'Kelas berhasil dibuat.');
         closeRecordModal();
         await loadAdminClasses();
@@ -2262,8 +2250,10 @@ function tampilkanFooterHakcipta(tampilkan) {
       const name = document.getElementById('stName');
       const password = document.getElementById('stPassword');
       const status = document.getElementById('stStatus');
+      const gender = document.getElementById('stGender');
       username.value = st ? st.username || '' : '';
       name.value = st ? st.full_name || '' : '';
+      gender.value = st ? st.gender || '' : '';
       password.value = '';
       password.required = !st;
       status.value = st ? st.status || 'Active' : 'Active';
@@ -2287,20 +2277,39 @@ function tampilkanFooterHakcipta(tampilkan) {
       btn.disabled = true;
       btn.innerText = 'Menyimpan...';
       try {
+        const gender = document.getElementById('stGender').value;
+        if (!gender) throw new Error('Jenis kelamin wajib dipilih.');
         if (editingStudentId) {
+          const student = adminStudentsCache.find(item => String(item.id) === String(editingStudentId));
+          if (!student) throw new Error('Data siswa tidak ditemukan. Muat ulang daftar siswa.');
+          await callStudentFunction({
+            action: 'update-by-username',
+            username: student.username,
+            full_name: student.full_name,
+            class_id: student.class_id,
+            gender
+          });
           const result = await callStudentFunction({
             action: 'set-status',
             student_id: editingStudentId,
             status: document.getElementById('stStatus').value
           });
-          showToast(result.message || 'Status siswa berhasil diperbarui.');
+          showToast(result.message || 'Data siswa berhasil diperbarui.');
         } else {
-          const result = await callStudentFunction({
+          const payload = {
             username: document.getElementById('stUsername').value.trim(),
             full_name: document.getElementById('stName').value.trim(),
             class_id: document.getElementById('stClass').value,
             password: document.getElementById('stPassword').value
-          }, 'create-student');
+          };
+          const result = await callStudentFunction(payload, 'create-student');
+          await callStudentFunction({
+            action: 'update-by-username',
+            username: payload.username,
+            full_name: payload.full_name,
+            class_id: payload.class_id,
+            gender
+          });
           showToast(result.message || 'Akun siswa berhasil dibuat.');
         }
         closeRecordModal();
@@ -2549,14 +2558,14 @@ function tampilkanFooterHakcipta(tampilkan) {
         if ([question.optA, question.optB, question.optC, question.optD].some(value => !value)) {
           throw new Error('Pilihan jawaban A sampai D wajib diisi.');
         }
-        const normalizedClass = String(question.classId || 'Semua').toUpperCase().replace(/\s+/g, '-');
-        const isSMP = /^(VII|VIII|IX)(-|$)/.test(normalizedClass);
-        const isSMA = /^(XII|XI|X)(-|$)/.test(normalizedClass);
+        const normalizedClass = String(question.classId || 'Semua').toUpperCase().replace(/\s+/g, '');
+        const isSMP = /^(VII|VIII|IX)$/.test(normalizedClass);
+        const isSMA = /^(X|XI|XII)$/.test(normalizedClass);
         if (!isSMP && !question.optE) {
           throw new Error('Pilihan jawaban E wajib diisi untuk soal SMA atau kelas Semua.');
         }
         if (String(question.classId).toLowerCase() !== 'semua' && !isSMP && !isSMA) {
-          throw new Error('Format kelas tidak dikenali. Gunakan VII-A sampai IX-A untuk SMP atau X-A sampai XII-A untuk SMA.');
+          throw new Error('Format kelas tidak dikenali. Gunakan VII, VIII, IX untuk SMP atau X, XI, XII untuk SMA.');
         }
         if (!Number.isFinite(question.points) || question.points <= 0) throw new Error('Bobot soal harus lebih dari 0.');
 
@@ -3095,7 +3104,18 @@ function tampilkanFooterHakcipta(tampilkan) {
     function exportAdminResults(format='csv') {
       const f=reportFilters();
       const rows=cachedAdminResults.filter(r=>(!f.dateFrom||r.date>=f.dateFrom)&&(!f.dateTo||r.date<=f.dateTo)&&
-        (!f.classId||r.classId===f.classId)&&(!f.subject||r.subject===f.subject)&&(!f.student||r.student===f.student));
+        (!f.classId||r.classId===f.classId)&&(!f.subject||r.subject===f.subject)&&(!f.student||r.student===f.student))
+        .slice()
+        .sort((a,b)=>{
+          const classCompare=String(a.classId||'').localeCompare(String(b.classId||''),'id',{numeric:true});
+          if(classCompare) return classCompare;
+          const examCompare=String(a.examId||a.examName||'').localeCompare(String(b.examId||b.examName||''),'id',{sensitivity:'base'});
+          if(examCompare) return examCompare;
+          const genderRank=value=>String(value||'').toLowerCase()==='perempuan'?0:String(value||'').toLowerCase()==='laki-laki'?1:2;
+          const genderCompare=genderRank(a.gender)-genderRank(b.gender);
+          if(genderCompare) return genderCompare;
+          return String(a.student||'').localeCompare(String(b.student||''),'id',{sensitivity:'base'});
+        });
       const headers=['Nama Siswa','ID Siswa','Kelas','Ujian','Mata Pelajaran','Tanggal Ujian','Nilai','Status KKTP','Jawaban Benar','Jumlah Soal'];
       const dataRows=rows.map(r=>[
         r.student??'',r.userId??'',r.classId??'',r.examName??'',r.subject??'',r.dateTime??r.date??'',r.score??'',
