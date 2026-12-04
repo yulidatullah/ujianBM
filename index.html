@@ -1035,7 +1035,17 @@ body::after{
           </div>
           <div class="bg-white rounded-[2rem] p-6 shadow-soft">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-2"><select id="filterQuestionSubject" onchange="applyQuestionFilters()" class="border p-3 rounded-xl"><option value="">Semua Mata Pelajaran</option></select><select id="filterQuestionClass" onchange="applyQuestionFilters()" class="border p-3 rounded-xl"><option value="">Semua Kelas</option></select></div>
-            <p id="questionBankCount" class="text-xs text-gray-500 mb-4">Memuat jumlah soal...</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+              <div class="flex items-center gap-3 rounded-2xl border border-green-100 bg-green-50 p-4">
+                <div class="w-11 h-11 rounded-xl bg-white text-green-700 flex items-center justify-center text-xl shadow-sm">📝</div>
+                <div><p class="text-xs text-green-700 font-semibold">Jumlah Soal Sesuai Filter</p><p id="questionBankCountNumber" class="text-2xl font-bold text-green-800">0</p></div>
+              </div>
+              <div class="flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4">
+                <div class="w-11 h-11 rounded-xl bg-white text-blue-700 flex items-center justify-center text-xl shadow-sm">📚</div>
+                <div><p class="text-xs text-blue-700 font-semibold">Total Soal Aktif</p><p id="questionBankTotalNumber" class="text-2xl font-bold text-blue-800">0</p></div>
+              </div>
+            </div>
+            <p id="questionBankCount" class="text-xs text-gray-500 mb-4">Pilih kelas dan mata pelajaran untuk melihat jumlah soal.</p>
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
               <label class="text-sm flex items-center gap-2"><input type="checkbox" id="checkAllQuestions" onchange="toggleAllVisibleQuestions(this.checked)"> Pilih semua soal yang tampil</label>
               <div class="flex flex-wrap gap-2">
@@ -1045,7 +1055,7 @@ body::after{
               </div>
             </div>
             <table class="w-full text-left text-sm">
-              <thead><tr class="border-b text-gray-500"><th class="py-3">Pilih</th><th>ID</th><th>Mata Pelajaran</th><th>Kelas</th><th>Pertanyaan</th><th>Poin</th><th>Aksi</th></tr></thead>
+              <thead><tr class="border-b text-gray-500"><th class="py-3">Pilih</th><th>No.</th><th>ID</th><th>Mata Pelajaran</th><th>Kelas</th><th>Pertanyaan</th><th>Poin</th><th>Aksi</th></tr></thead>
               <tbody id="tableQuestions"></tbody>
             </table>
           </div>
@@ -1182,7 +1192,7 @@ body::after{
             </div>
           </div>
 
-          <div id="examSectionTabs" class="exam-section-tabs" aria-label="Pilih bagian soal"></div>
+          <div id="examSectionTabs" class="hide" aria-hidden="true"></div>
           <!-- Area ujian: soal di kiri, nomor soal di samping kanan -->
           <div class="exam-workspace">
             <section class="bg-white rounded-2xl md:rounded-[2rem] p-4 md:p-8 shadow-soft min-h-[330px] flex flex-col">
@@ -2456,7 +2466,15 @@ function tampilkanFooterHakcipta(tampilkan) {
     function applyQuestionFilters(){
       const filtered=getFilteredAdminQuestions();
       const countLabel=document.getElementById('questionBankCount');
-      if(countLabel) countLabel.textContent=`Menampilkan ${filtered.length} dari ${cachedAdminQuestions.length} soal aktif di Bank Soal`;
+      const number=document.getElementById('questionBankCountNumber');
+      const total=document.getElementById('questionBankTotalNumber');
+      if(number) number.textContent=String(filtered.length);
+      if(total) total.textContent=String(cachedAdminQuestions.length);
+      if(countLabel){
+        const cls=document.getElementById('filterQuestionClass')?.value||'Semua Kelas';
+        const subj=document.getElementById('filterQuestionSubject')?.value||'Semua Mata Pelajaran';
+        countLabel.textContent=`${cls} · ${subj} — ${filtered.length} soal aktif (nomor urut dimulai dari 1)`;
+      }
       renderQuestionRows(filtered);
     }
     function populateExamSubjectOptions(subjects, selectedValue) {
@@ -2499,14 +2517,14 @@ function tampilkanFooterHakcipta(tampilkan) {
     }
     function renderQuestionRows(active){
       const tbody=document.getElementById('tableQuestions');tbody.innerHTML='';
-      if(!active.length){tbody.innerHTML='<tr><td colspan="7" class="py-4 text-center text-gray-400">Tidak ada soal sesuai filter.</td></tr>';updateQuestionSelectionUI(active);return;}
-      active.forEach(q=>{
+      if(!active.length){tbody.innerHTML='<tr><td colspan="8" class="py-4 text-center text-gray-400">Tidak ada soal sesuai filter.</td></tr>';updateQuestionSelectionUI(active);return;}
+      active.forEach((q,index)=>{
         const tr=document.createElement('tr');tr.className='border-b border-gray-100';
         const pickCell=document.createElement('td');pickCell.className='py-3 pr-3';
         const pick=document.createElement('input');pick.type='checkbox';pick.checked=selectedQuestionIds.has(String(q.id));pick.setAttribute('aria-label','Pilih soal '+q.id);
         pick.onchange=()=>{if(pick.checked)selectedQuestionIds.add(String(q.id));else selectedQuestionIds.delete(String(q.id));updateQuestionSelectionUI(active);};
         pickCell.appendChild(pick);tr.appendChild(pickCell);
-        [q.id,q.subject,q.classId||'Semua',q.text,q.points].forEach(v=>{const td=document.createElement('td');td.className='py-3 pr-3';td.textContent=v==null?'-':v;tr.appendChild(td);});
+        [index+1,q.id,q.subject,q.classId||'Semua',q.text,q.points].forEach((v,column)=>{const td=document.createElement('td');td.className='py-3 pr-3';if(column===0)td.className+=' font-bold text-primary';td.textContent=v==null?'-':v;tr.appendChild(td);});
         const td=document.createElement('td');td.className='py-3 whitespace-nowrap';
         const edit=document.createElement('button');edit.className='bg-bluePastel text-blue-700 px-3 py-1 rounded-lg mr-1';edit.textContent='Edit';edit.onclick=()=>openQuestionForm(q);
         const del=document.createElement('button');del.className='bg-red-50 text-red-600 px-3 py-1 rounded-lg';del.textContent='Hapus';del.onclick=()=>deleteQuestion(q);
@@ -2517,7 +2535,7 @@ function tampilkanFooterHakcipta(tampilkan) {
     async function loadAdminQuestions() {
       if (document.getElementById('view-admin-questions').classList.contains('hide')) switchView('view-admin-questions', 'Bank Soal');
       const tbody = document.getElementById('tableQuestions');
-      tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-gray-400">Memuat bank soal...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="py-4 text-center text-gray-400">Memuat bank soal...</td></tr>';
       try {
         const result = await callQuestionFunction({ action: 'list' });
         cachedAdminQuestions = (result.questions || []).filter(q => q && q.answerKey);
@@ -3285,7 +3303,7 @@ function tampilkanFooterHakcipta(tampilkan) {
     let activeExam = {}, activeSessionId = '', lastSubmittedSessionId = '', questions = [], activeQ = 0, answers = [], flags = [], timerInt, saveInt, sessionCheckInt;
     let antiCheatEnabled=false, antiCheatGatePending=false, antiCheatTimerStarted=false;
     let antiCheatLastEvent={}, antiCheatWasHidden=false, antiCheatListenersInstalled=false;
-    let activeQuestionGroup='PG';
+    let activeQuestionGroup='ALL';
     let answerRevision = 0;
     let localDraftRestored = false;
     // Antrean hanya berisi jawaban yang berubah sejak penyimpanan terakhir.
@@ -3355,61 +3373,24 @@ function tampilkanFooterHakcipta(tampilkan) {
       if (!sessionId) return;
       try { sessionStorage.removeItem(answerDraftKey(sessionId)); } catch (err) {}
     }
-    const QUESTION_GROUPS=[{id:'PG',label:'Pilihan Ganda (PG)'},{id:'MCMA',label:'MCMA'}];
-    function questionGroupOf(q){const t=String(q.questionType||'PG').toUpperCase();return t==='MCMA'?'MCMA':'PG';}
-    function questionIndexes(group){return questions.map((q,i)=>questionGroupOf(q)===group?i:-1).filter(i=>i>=0);}
-    // Satu bagian dianggap selesai hanya jika seluruh soalnya sudah dijawab.
+    // Semua jenis soal (PG dan MCMA) berada dalam satu daftar campuran.
+    // Urutan gabungan sudah diacak oleh student-exam saat sesi dibuat.
+    const QUESTION_GROUPS=[{id:'ALL',label:'Semua Soal'}];
+    function questionGroupOf(){return 'ALL';}
+    function questionIndexes(){return questions.map((q,i)=>i);}
     function isAnswerFilled(value){
       return value!==null && value!==undefined && value!=='' && !(Array.isArray(value)&&value.length===0);
     }
-    function isQuestionGroupComplete(group){
-      const ids=questionIndexes(group);
-      return ids.length>0 && ids.every(i=>isAnswerFilled(answers[i]));
+    function isQuestionGroupComplete(){
+      return questions.length>0 && questions.every((q,i)=>isAnswerFilled(answers[i]));
     }
-    function getNextQuestionGroup(group){
-      const pos=QUESTION_GROUPS.findIndex(g=>g.id===group);
-      for(let i=pos+1;i<QUESTION_GROUPS.length;i++){
-        if(questionIndexes(QUESTION_GROUPS[i].id).length) return QUESTION_GROUPS[i].id;
-      }
-      return '';
-    }
-    function getFirstIncompleteQuestionGroup(){
-      for(const g of QUESTION_GROUPS){
-        if(questionIndexes(g.id).length && !isQuestionGroupComplete(g.id)) return g.id;
-      }
-      // Semua bagian selesai: tetap tampilkan bagian terakhir.
-      for(let i=QUESTION_GROUPS.length-1;i>=0;i--){
-        if(questionIndexes(QUESTION_GROUPS[i].id).length) return QUESTION_GROUPS[i].id;
-      }
-      return '';
-    }
+    function getNextQuestionGroup(){return '';}
+    function getFirstIncompleteQuestionGroup(){return 'ALL';}
     function renderQuestionGroups(){
-      const box=document.getElementById('examSectionTabs');if(!box)return;box.innerHTML='';
-      const requiredGroup=getFirstIncompleteQuestionGroup();
-      QUESTION_GROUPS.forEach(g=>{
-        const ids=questionIndexes(g.id);if(!ids.length)return;
-        const done=ids.filter(i=>isAnswerFilled(answers[i])).length;
-        const completed=isQuestionGroupComplete(g.id);
-        const isCurrent=g.id===activeQuestionGroup && !completed;
-        const isLocked=!completed && g.id!==requiredGroup;
-        const b=document.createElement('button');
-        b.type='button';
-        b.disabled=isLocked || completed;
-        b.className='exam-section-tab'+(completed?' completed':isCurrent?' active':'')+(isLocked?' locked':'');
-        const status=completed?'✓ Selesai':isCurrent?'Sedang dikerjakan':'Terkunci';
-        b.innerHTML=`<span class="block">${g.label}</span><span class="block text-xs font-normal mt-1">${done}/${ids.length} soal terjawab · ${status}</span>`;
-        b.onclick=()=>selectQuestionGroup(g.id);
-        box.appendChild(b);
-      });
+      const box=document.getElementById('examSectionTabs');
+      if(box){box.innerHTML='';box.classList.add('hide');}
     }
-    function selectQuestionGroup(group){
-      const ids=questionIndexes(group);
-      if(!ids.length || group!==getFirstIncompleteQuestionGroup() || isQuestionGroupComplete(group))return;
-      activeQuestionGroup=group;
-      const firstUnanswered=ids.find(i=>!isAnswerFilled(answers[i]));
-      activeQ=firstUnanswered!==undefined?firstUnanswered:ids[0];
-      renderQ();renderNav();renderQuestionGroups();
-    }
+    function selectQuestionGroup(){return;}
 
 
     async function loadStudentDashboard() {
@@ -3750,7 +3731,7 @@ function tampilkanFooterHakcipta(tampilkan) {
       flags = new Array(questions.length).fill(false);
       activeQ = 0;
       // Saat sesi dipulihkan, peserta diarahkan ke bagian pertama yang belum tuntas.
-      activeQuestionGroup=getFirstIncompleteQuestionGroup()||'PG';
+      activeQuestionGroup='ALL';
       const firstGroupIds=questionIndexes(activeQuestionGroup);
       const firstUnanswered=firstGroupIds.find(i=>!isAnswerFilled(answers[i]));
       activeQ=firstUnanswered!==undefined?firstUnanswered:(firstGroupIds[0]??0);
@@ -3808,20 +3789,32 @@ function tampilkanFooterHakcipta(tampilkan) {
       try{
         prepareFullscreenWarningAudio();
         const ctx=fullscreenWarningAudioContext;
-        if(!ctx||ctx.state!=='running')return;
-        const now=ctx.currentTime;
-        [880,660].forEach((frequency,index)=>{
-          const oscillator=ctx.createOscillator();
-          const gain=ctx.createGain();
-          const start=now+(index*0.18);
-          oscillator.type='sine';
-          oscillator.frequency.setValueAtTime(frequency,start);
-          gain.gain.setValueAtTime(0.0001,start);
-          gain.gain.exponentialRampToValueAtTime(0.16,start+0.025);
-          gain.gain.exponentialRampToValueAtTime(0.0001,start+0.14);
-          oscillator.connect(gain);gain.connect(ctx.destination);
-          oscillator.start(start);oscillator.stop(start+0.15);
-        });
+        if(!ctx)return;
+        const play=()=>{
+          const now=ctx.currentTime;
+          // Sirene/buzzer tegas: tiga denyut rendah dan satu nada penutup.
+          const pattern=[
+            {f:440,t:0,d:0.32},{f:330,t:0.38,d:0.32},
+            {f:440,t:0.78,d:0.32},{f:294,t:1.16,d:0.48}
+          ];
+          pattern.forEach(({f,t,d})=>{
+            const osc=ctx.createOscillator();
+            const gain=ctx.createGain();
+            const filter=ctx.createBiquadFilter();
+            const begin=now+t;
+            osc.type='square';
+            osc.frequency.setValueAtTime(f,begin);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(130,f*0.78),begin+d);
+            filter.type='lowpass';filter.frequency.setValueAtTime(1500,begin);
+            gain.gain.setValueAtTime(0.0001,begin);
+            gain.gain.exponentialRampToValueAtTime(0.20,begin+0.025);
+            gain.gain.setValueAtTime(0.20,begin+d*0.70);
+            gain.gain.exponentialRampToValueAtTime(0.0001,begin+d);
+            osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);
+            osc.start(begin);osc.stop(begin+d+0.02);
+          });
+        };
+        if(ctx.state==='suspended')ctx.resume().then(play).catch(()=>{});else play();
       }catch(err){console.warn('Suara peringatan fullscreen gagal diputar:',err);}
     }
     function activateExamFullscreen(){
@@ -4096,21 +4089,14 @@ function tampilkanFooterHakcipta(tampilkan) {
       if(window.MathJax && MathJax.typesetPromise){MathJax.typesetPromise([opts]).catch(err=>console.warn('MathJax opsi:',err));}
 
       const btnNext = document.getElementById('btnNextQuestion');
-      const groupIds=questionIndexes(activeQuestionGroup),groupPos=groupIds.indexOf(activeQ);
-      const groupComplete=isQuestionGroupComplete(activeQuestionGroup);
-      const nextGroup=getNextQuestionGroup(activeQuestionGroup);
+      const allIds=questionIndexes(),position=allIds.indexOf(activeQ);
       btnNext.disabled=false;
       btnNext.classList.remove('bg-green-500');
       btnNext.classList.add('bg-primary');
-      if(groupPos===groupIds.length-1 && groupComplete && !nextGroup){
+      if(position===allIds.length-1){
         btnNext.innerText='Selesai & Kumpulkan';
         btnNext.classList.remove('bg-primary');
         btnNext.classList.add('bg-green-500');
-      }else if(groupPos===groupIds.length-1 && groupComplete && nextGroup){
-        const nextLabel=QUESTION_GROUPS.find(g=>g.id===nextGroup).label;
-        btnNext.innerText='Lanjut ke '+nextLabel+' →';
-      }else if(groupPos===groupIds.length-1){
-        btnNext.innerText='Selesaikan Bagian →';
       }else{
         btnNext.innerText='Selanjutnya →';
       }
@@ -4119,7 +4105,7 @@ function tampilkanFooterHakcipta(tampilkan) {
     function renderNav() {
       const grid = document.getElementById('questionNavGrid');
       grid.innerHTML = '';
-      questionIndexes(activeQuestionGroup).forEach((i) => {
+      questionIndexes().forEach((i) => {
         const answered = isAnswerFilled(answers[i]);
         const button = document.createElement('button');
         button.type = 'button';
@@ -4140,7 +4126,7 @@ function tampilkanFooterHakcipta(tampilkan) {
     }
 
     function goToQ(i) {
-      if(!questionIndexes(activeQuestionGroup).includes(i))return;
+      if(!questionIndexes().includes(i))return;
       activeQ=i;renderQ();renderNav();
     }
 
@@ -4160,28 +4146,14 @@ function tampilkanFooterHakcipta(tampilkan) {
       renderNav();
     }
 
-    function prevQuestion() { const ids=questionIndexes(activeQuestionGroup),pos=ids.indexOf(activeQ);if(pos>0)goToQ(ids[pos-1]); }
+    function prevQuestion() { const ids=questionIndexes(),pos=ids.indexOf(activeQ);if(pos>0)goToQ(ids[pos-1]); }
     function nextQuestion() {
-      const ids=questionIndexes(activeQuestionGroup),pos=ids.indexOf(activeQ);
+      const ids=questionIndexes(),pos=ids.indexOf(activeQ);
       if(pos>=0&&pos<ids.length-1){goToQ(ids[pos+1]);return;}
-
-      if(!isQuestionGroupComplete(activeQuestionGroup)){
-        const firstMissing=ids.find(i=>!isAnswerFilled(answers[i]));
-        if(firstMissing!==undefined){
-          showToast('Selesaikan semua soal pada bagian '+QUESTION_GROUPS.find(g=>g.id===activeQuestionGroup).label+' terlebih dahulu.','error');
-          goToQ(firstMissing);
-        }
-        return;
-      }
-
-      const nextGroup=getNextQuestionGroup(activeQuestionGroup);
-      if(nextGroup){
-        activeQuestionGroup=nextGroup;
-        const nextIds=questionIndexes(nextGroup);
-        const firstUnanswered=nextIds.find(i=>!isAnswerFilled(answers[i]));
-        activeQ=firstUnanswered!==undefined?firstUnanswered:nextIds[0];
-        renderQuestionGroups();renderQ();renderNav();
-        showToast('Bagian sebelumnya selesai. Silakan lanjut mengerjakan '+QUESTION_GROUPS.find(g=>g.id===nextGroup).label+'.');
+      const firstMissing=ids.find(i=>!isAnswerFilled(answers[i]));
+      if(firstMissing!==undefined){
+        showToast('Masih ada soal yang belum dijawab. Periksa kembali sebelum mengumpulkan ujian.','error');
+        goToQ(firstMissing);
         return;
       }
       confirmSubmit();
@@ -4298,14 +4270,11 @@ function tampilkanFooterHakcipta(tampilkan) {
 
     function confirmSubmit() {
       if(submitPending)return;
-      const incompleteGroup=QUESTION_GROUPS.find(g=>questionIndexes(g.id).length&&!isQuestionGroupComplete(g.id));
-      if(incompleteGroup){
-        activeQuestionGroup=incompleteGroup.id;
-        const ids=questionIndexes(activeQuestionGroup);
-        const firstUnanswered=ids.find(i=>!isAnswerFilled(answers[i]));
-        if(firstUnanswered!==undefined)activeQ=firstUnanswered;
-        renderQuestionGroups();renderQ();renderNav();
-        showToast('Ujian belum dapat dikumpulkan. Selesaikan bagian '+incompleteGroup.label+' terlebih dahulu.','error');
+      const firstUnanswered=questionIndexes().find(i=>!isAnswerFilled(answers[i]));
+      if(firstUnanswered!==undefined){
+        activeQ=firstUnanswered;
+        renderQ();renderNav();
+        showToast('Ujian belum dapat dikumpulkan. Masih ada soal yang belum dijawab.','error');
         return;
       }
       const unans=answers.filter(a=>a===null||a===''||(Array.isArray(a)&&!a.length)).length, flagged=flags.filter(Boolean).length;
