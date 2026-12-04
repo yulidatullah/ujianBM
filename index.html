@@ -3151,6 +3151,19 @@ function tampilkanFooterHakcipta(tampilkan) {
     let activeQuestionGroup='PG';
     let answerRevision = 0;
     let localDraftRestored = false;
+    // Antrean hanya berisi jawaban yang berubah sejak penyimpanan terakhir.
+    const dirtyAnswerQueue = new Map();
+    function markAnswerDirty(questionIndex) {
+      const question = questions[questionIndex];
+      if (!question) return;
+      const qId = String(question.id || '').trim();
+      if (!qId) return;
+      dirtyAnswerQueue.set(qId, {
+        qId,
+        ans: answers[questionIndex] == null ? '' : answers[questionIndex],
+        revision: answerRevision
+      });
+    }
     function answerDraftKey(sessionId = activeSessionId) {
       return 'cbt_pending_answers_' + String(sessionId || '');
     }
@@ -3184,6 +3197,13 @@ function tampilkanFooterHakcipta(tampilkan) {
           if (value !== null && value !== '' && !(Array.isArray(value) && value.length === 0)) {
             answers[i] = value;
             restored++;
+            // Jawaban yang dipulihkan dari penyimpanan lokal wajib disinkronkan lagi.
+            const qId = String(q.id || '').trim();
+            if (qId) dirtyAnswerQueue.set(qId, {
+              qId,
+              ans: value,
+              revision: answerRevision + 1
+            });
           }
         });
         localDraftRestored = restored > 0;
@@ -3581,6 +3601,7 @@ function tampilkanFooterHakcipta(tampilkan) {
         catch (e) { return [q.savedAnswer]; }
       });
       answerRevision = 0;
+      dirtyAnswerQueue.clear();
       restoreLocalAnswerDraft();
       flags = new Array(questions.length).fill(false);
       activeQ = 0;
@@ -3948,6 +3969,7 @@ function tampilkanFooterHakcipta(tampilkan) {
     function saveAns(val) {
       answers[activeQ] = val;
       answerRevision++;
+      markAnswerDirty(activeQ);
       persistLocalAnswerDraft();
       triggerAutoSave();
       renderQ(); 
@@ -3987,14 +4009,20 @@ function tampilkanFooterHakcipta(tampilkan) {
       confirmSubmit();
     }
 
-    // Autosave: simpan setelah perubahan jawaban dan setiap 30 detik.
-    // Satu permintaan berjalan pada satu waktu; perubahan baru diantrikan.
+    // Autosave berbasis antrean perubahan:
+    // - perubahan lokal langsung dicatat ke sessionStorage;
+    // - perubahan server digabung selama jeda singkat;
+    // - pemeriksaan berkala hanya mengirim jika ada jawaban yang berubah.
+    // Satu permintaan berjalan pada satu waktu; antrean tidak dibuang saat gagal.
     let autoSavePromise = null;
     function setupAutoSave() {
       clearInterval(saveInt);
       clearTimeout(autoSaveTimer);
       autoSaveQueued = false;
-      saveInt = setInterval(() => { sendAutoSave(true); }, 30000);
+      // Maksimal setiap 10 detik saat ada perubahan; tidak mengirim saat tidak ada perubahan.
+      saveInt = setInterval(() => {
+        if (dirtyAnswerQueue.size) sendAutoSave(true);
+      }, 10000);
     }
 
     function triggerAutoSave() {
@@ -4002,11 +4030,14 @@ function tampilkanFooterHakcipta(tampilkan) {
       clearTimeout(autoSaveTimer);
       const indicator = document.getElementById('autoSaveStatus');
       if (indicator) indicator.innerText = 'Perubahan jawaban belum disimpan...';
-      autoSaveTimer = setTimeout(() => { sendAutoSave(false); }, 800);
+      // Jeda 4 detik menggabungkan perubahan cepat menjadi satu batch.
+      autoSaveTimer = setTimeout(() => { sendAutoSave(false); }, 4000);
     }
 
     async function sendAutoSave(fromInterval) {
       if (!activeExam.id || !activeSessionId || submitPending || !currentUser) return false;
+      if (!dirtyAnswerQueue.size) return true;
+
       if (autoSaveInFlight) {
         autoSaveQueued = true;
         return autoSavePromise || false;
@@ -4016,17 +4047,19 @@ function tampilkanFooterHakcipta(tampilkan) {
       autoSaveQueued = false;
       const indicator = document.getElementById('autoSaveStatus');
       if (indicator) {
-        indicator.innerText = 'Menyimpan jawaban...';
+        indicator.innerText = 'Menyimpan perubahan jawaban...';
         indicator.classList.add('text-primary');
       }
 
-      const revisionAtSend = answerRevision;
-      const payloadAnswers = questions.map((q, i) => ({
-        qId: q.id,
-        ans: Array.isArray(answers[i]) ? answers[i] : (answers[i] == null ? '' : answers[i])
+      const queueSnapshot = Array.from(dirtyAnswerQueue.values()).map(item => ({
+        qId: item.qId,
+        ans: Array.isArray(item.ans) ? [...item.ans] : item.ans,
+        revision: item.revision
       }));
+      const payloadAnswers = queueSnapshot.map(({ qId, ans }) => ({ qId, ans }));
 
       autoSavePromise = (async () => {
+        let saveSucceeded = false;
         try {
           if (serverMode) {
             await new Promise((resolve, reject) => {
@@ -4040,13 +4073,24 @@ function tampilkanFooterHakcipta(tampilkan) {
               answers: payloadAnswers
             }, 'student-exam');
           }
-          if (answerRevision === revisionAtSend) clearLocalAnswerDraft();
+
+          // Hapus hanya item yang tidak berubah lagi selama request berlangsung.
+          queueSnapshot.forEach(item => {
+            const current = dirtyAnswerQueue.get(item.qId);
+            if (current && current.revision === item.revision) {
+              dirtyAnswerQueue.delete(item.qId);
+            }
+          });
+
+          if (!dirtyAnswerQueue.size) clearLocalAnswerDraft();
+          saveSucceeded = true;
           if (indicator) {
             indicator.innerText = '✓ Jawaban tersimpan';
             indicator.classList.remove('text-primary');
           }
           return true;
         } catch (err) {
+          // Jangan hapus antrean saat gagal; interval berikutnya akan mencoba lagi.
           console.warn('Autosave gagal:', err);
           if (indicator) {
             indicator.innerText = 'Belum tersimpan — periksa koneksi';
@@ -4055,12 +4099,15 @@ function tampilkanFooterHakcipta(tampilkan) {
           return false;
         } finally {
           autoSaveInFlight = false;
-          const shouldRetry = autoSaveQueued && !submitPending && activeExam.id && activeSessionId;
+          const shouldRetry = saveSucceeded && dirtyAnswerQueue.size > 0 &&
+            !submitPending && activeExam.id && activeSessionId;
           autoSaveQueued = false;
           autoSavePromise = null;
           if (shouldRetry) {
-            // Jalankan antrean setelah request saat ini benar-benar selesai.
-            setTimeout(() => { sendAutoSave(false); }, 150);
+            // Perubahan yang masuk saat request berlangsung segera dikirim setelahnya.
+            setTimeout(() => {
+              if (dirtyAnswerQueue.size && !submitPending) sendAutoSave(false);
+            }, 300);
           } else if (indicator && indicator.innerText === '✓ Jawaban tersimpan') {
             setTimeout(() => {
               if (indicator.innerText === '✓ Jawaban tersimpan') indicator.innerText = 'Autosave aktif';
