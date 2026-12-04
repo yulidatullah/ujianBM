@@ -3625,7 +3625,7 @@ function tampilkanFooterHakcipta(tampilkan) {
       installAntiCheatListeners();
       setupAutoSave();
       clearInterval(sessionCheckInt);
-      sessionCheckInt = setInterval(checkCurrentSession, 15000);
+      sessionCheckInt = setInterval(checkCurrentSession, 60000);
       renderQuestionGroups();
       renderQ();
       renderNav();
@@ -4171,7 +4171,7 @@ function tampilkanFooterHakcipta(tampilkan) {
         btn.innerText=activeQ===questions.length-1?'Selesai & Kumpulkan':'Selanjutnya →';
         document.getElementById('autoSaveStatus').innerText='Pengumpulan belum terkonfirmasi. Silakan coba Submit kembali.';
         showToast('Gagal mengumpulkan ujian: '+(err&&err.message?err.message:err),'error');
-        setupAutoSave();sessionCheckInt=setInterval(checkCurrentSession,15000);
+        setupAutoSave();sessionCheckInt=setInterval(checkCurrentSession,60000);
         if(autoSubmitOnTimeout&&autoSubmitRetryCount<3){
           autoSubmitRetryCount++;
           document.getElementById('autoSaveStatus').innerText='Waktu habis. Mencoba mengumpulkan otomatis kembali ('+autoSubmitRetryCount+'/3)...';
