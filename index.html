@@ -2783,20 +2783,20 @@ function tampilkanFooterHakcipta(tampilkan) {
 
     function deleteQuestion(q) {
       showAppConfirm(
-        'Soal ini akan dinonaktifkan dari Bank Soal sehingga tidak dipakai untuk sesi ujian baru. Sesi yang sudah memiliki urutan soal tetap dapat mengakses soal tersebut. Lanjutkan?',
+        'PERINGATAN: soal ini akan DIHAPUS PERMANEN dari tabel questions Supabase dan tidak dapat dipulihkan. Pembahasan ujian lama yang membutuhkan data soal ini dapat terdampak. Lanjutkan?',
         async () => {
           try {
             const result = await callQuestionFunction({ action: 'delete', question_id: q.id });
             selectedQuestionIds.delete(String(q.id));
-            showToast(result.message || 'Soal berhasil dinonaktifkan.');
+            showToast(result.message || 'Soal berhasil dihapus permanen.');
             await loadAdminQuestions();
             await loadAdminDashboard(false);
           } catch (err) {
             showToast('Gagal menghapus soal: ' + (err && err.message ? err.message : err), 'error');
           }
         },
-        'Nonaktifkan Soal',
-        'Ya, Nonaktifkan'
+        'Hapus Permanen Soal',
+        'Ya, Hapus Permanen'
       );
     }
 
@@ -2804,12 +2804,12 @@ function tampilkanFooterHakcipta(tampilkan) {
       const ids=[...selectedQuestionIds];
       if(!ids.length){showToast('Pilih minimal satu soal terlebih dahulu.','error');return;}
       showAppConfirm(
-        `${ids.length} soal yang dipilih akan dinonaktifkan dari Bank Soal. Riwayat dan sesi ujian yang sudah memiliki urutan soal tetap dipertahankan. Lanjutkan?`,
+        `PERINGATAN: ${ids.length} soal yang dipilih akan DIHAPUS PERMANEN dari tabel questions Supabase dan tidak dapat dipulihkan. Pembahasan ujian lama dapat terdampak. Lanjutkan?`,
         async()=>{
           try{
             const result=await callQuestionFunction({action:'delete-selected',question_ids:ids});
             selectedQuestionIds.clear();
-            showToast(result.message||`${result.count||ids.length} soal berhasil dinonaktifkan.`);
+            showToast(result.message||`${result.count||ids.length} soal berhasil dihapus permanen.`);
             await loadAdminQuestions();
             await loadAdminDashboard(false);
           }catch(err){showToast('Gagal menghapus soal terpilih: '+(err&&err.message?err.message:err),'error');}
@@ -2820,24 +2820,23 @@ function tampilkanFooterHakcipta(tampilkan) {
     }
 
     function deleteAllFilteredQuestions(){
-      const questions=getFilteredAdminQuestions();
-      if(!questions.length){showToast('Tidak ada soal aktif pada filter ini.','error');return;}
+      // Tetap izinkan proses meskipun daftar aktif kosong, karena Supabase mungkin masih menyimpan baris Inactive.
       const subject=document.getElementById('filterQuestionSubject').value;
       const classId=document.getElementById('filterQuestionClass').value;
       const scope=[subject||'Semua Mata Pelajaran',classId||'Semua Kelas'].join(' • ');
       showAppConfirm(
-        `PERHATIAN: seluruh soal aktif pada cakupan ${scope} akan dinonaktifkan. Soal tidak akan dipilih untuk sesi ujian baru. Sesi yang sudah memiliki urutan soal dan riwayat ujian tetap dipertahankan. Pastikan tidak ada jadwal ujian mendatang yang masih membutuhkan soal tersebut. Lanjutkan?`,
+        `PERINGATAN: seluruh soal pada cakupan ${scope}, termasuk soal berstatus Inactive yang tidak tampil di Bank Soal, akan DIHAPUS PERMANEN dari tabel questions Supabase. Data tidak dapat dipulihkan dan pembahasan ujian lama dapat terdampak. Pastikan cakupan filter sudah benar. Lanjutkan?`,
         async()=>{
           try{
             const result=await callQuestionFunction({action:'delete-all',subject_id:subject||null,class_id:classId||null});
             selectedQuestionIds.clear();
-            showToast(result.message||'Soal sesuai filter berhasil dinonaktifkan.');
+            showToast(result.message||'Soal sesuai filter berhasil dihapus permanen.');
             await loadAdminQuestions();
             await loadAdminDashboard(false);
           }catch(err){showToast('Gagal menghapus seluruh soal: '+(err&&err.message?err.message:err),'error');}
         },
-        'Nonaktifkan Semua Soal',
-        'Ya, Nonaktifkan Semua'
+        'Hapus Permanen Semua Soal',
+        'Ya, Hapus Semua Permanen'
       );
     }
 
