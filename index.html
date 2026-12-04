@@ -860,8 +860,8 @@ body::after{
   <div id="submitConfirmModal" class="fixed inset-0 modal-overlay z-[70] hide flex items-center justify-center p-4">
     <div class="bg-white rounded-[2rem] p-7 max-w-md w-full shadow-soft"><h3 class="text-xl font-bold mb-3">Konfirmasi Pengumpulan</h3><p class="text-gray-600 mb-6">Apakah Anda yakin ingin menyelesaikan ujian ini? Setelah ujian dikirim, Anda tidak dapat mengubah jawaban kembali.</p><div class="flex flex-col sm:flex-row gap-3"><button onclick="closeSubmitConfirm()" class="flex-1 py-3 bg-gray-100 rounded-xl font-semibold">Kembali ke Ujian</button><button onclick="confirmSubmitNow()" class="flex-1 py-3 bg-primary text-white rounded-xl font-semibold">Ya, Selesaikan Ujian</button></div></div>
   </div>
-  <div id="studentResultModal" class="fixed inset-0 modal-overlay z-[70] hide flex items-center justify-center p-4">
-    <div class="bg-white rounded-[2rem] p-7 max-w-md w-full shadow-soft"><h3 class="text-xl font-bold mb-2">Hasil Ujian</h3><p id="studentResultMessage" class="text-gray-600 mb-4"></p><div id="studentResultDetails" class="grid grid-cols-2 gap-3 mb-6"></div><button onclick="closeStudentResult()" class="w-full py-3 bg-primary text-white rounded-xl font-semibold">Kembali ke Dashboard</button></div>
+  <div id="studentResultModal" class="fixed inset-0 modal-overlay z-[70] hide flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-[2rem] p-7 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-soft"><h3 class="text-xl font-bold mb-2">Hasil Ujian</h3><p id="studentResultMessage" class="text-gray-600 mb-4"></p><div id="studentResultDetails" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4"></div><button type="button" id="btnStudentReview" onclick="toggleStudentExamReview()" class="hide w-full mb-3 py-3 bg-bluePastel text-blue-800 rounded-xl font-semibold">Lihat Pembahasan Soal</button><div id="studentReviewContainer" class="hide mb-5 border-t border-gray-100 pt-4"><div class="flex items-center justify-between gap-3 mb-3"><h4 class="font-bold">Pembahasan Jawaban</h4><span id="studentReviewCount" class="text-xs text-gray-500"></span></div><div id="studentReviewList" class="space-y-3"></div></div><button onclick="closeStudentResult()" class="w-full py-3 bg-primary text-white rounded-xl font-semibold">Kembali ke Dashboard</button></div>
   </div>
 
  <div id="page-login" class="w-full min-h-screen flex items-center justify-center p-4 relative overflow-hidden view-transition">
@@ -1034,9 +1034,18 @@ body::after{
             <div class="flex gap-2 flex-wrap"><button onclick="openQuestionForm()" class="bg-primary text-white px-4 py-2 rounded-xl font-medium">＋ Tambah Soal</button><button onclick="openModal('Soal')" class="bg-bluePastel text-blue-700 px-4 py-2 rounded-xl font-medium">📥 Upload Massal (Excel)</button></div>
           </div>
           <div class="bg-white rounded-[2rem] p-6 shadow-soft">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4"><select id="filterQuestionSubject" onchange="applyQuestionFilters()" class="border p-3 rounded-xl"><option value="">Semua Mata Pelajaran</option></select><select id="filterQuestionClass" onchange="applyQuestionFilters()" class="border p-3 rounded-xl"><option value="">Semua Kelas</option></select></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-2"><select id="filterQuestionSubject" onchange="applyQuestionFilters()" class="border p-3 rounded-xl"><option value="">Semua Mata Pelajaran</option></select><select id="filterQuestionClass" onchange="applyQuestionFilters()" class="border p-3 rounded-xl"><option value="">Semua Kelas</option></select></div>
+            <p id="questionBankCount" class="text-xs text-gray-500 mb-4">Memuat jumlah soal...</p>
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <label class="text-sm flex items-center gap-2"><input type="checkbox" id="checkAllQuestions" onchange="toggleAllVisibleQuestions(this.checked)"> Pilih semua soal yang tampil</label>
+              <div class="flex flex-wrap gap-2">
+                <span id="selectedQuestionCount" class="text-xs text-gray-500 self-center">0 soal dipilih</span>
+                <button onclick="deleteSelectedQuestions()" class="bg-red-50 text-red-600 px-3 py-2 rounded-xl text-sm font-medium">🗑 Hapus Dipilih</button>
+                <button onclick="deleteAllFilteredQuestions()" class="bg-red-100 text-red-700 px-3 py-2 rounded-xl text-sm font-semibold">Hapus Semua Sesuai Filter</button>
+              </div>
+            </div>
             <table class="w-full text-left text-sm">
-              <thead><tr class="border-b text-gray-500"><th class="py-3">ID</th><th>Mata Pelajaran</th><th>Kelas</th><th>Pertanyaan</th><th>Poin</th><th>Aksi</th></tr></thead>
+              <thead><tr class="border-b text-gray-500"><th class="py-3">Pilih</th><th>ID</th><th>Mata Pelajaran</th><th>Kelas</th><th>Pertanyaan</th><th>Poin</th><th>Aksi</th></tr></thead>
               <tbody id="tableQuestions"></tbody>
             </table>
           </div>
@@ -1134,7 +1143,7 @@ body::after{
           <div class="bg-white p-5 rounded-2xl shadow-soft mb-6"><h4 class="font-bold mb-3">Grafik Perkembangan Nilai</h4><div class="relative h-56"><canvas id="studentScoreChart"></canvas></div></div>
           <h4 class="text-xl font-bold mb-4">Daftar Ujian Anda</h4>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8" id="studentExamList"></div>
-          <div class="bg-white rounded-[2rem] p-6 shadow-soft overflow-x-auto"><h4 class="font-bold mb-4">Riwayat Hasil Ujian</h4><table class="w-full text-left text-sm"><thead><tr class="border-b text-gray-500"><th class="py-3">Ujian</th><th>Mata Pelajaran</th><th>Tanggal</th><th>Benar</th><th>Salah</th><th>Nilai</th><th>Status</th></tr></thead><tbody id="studentResultsTable"></tbody></table></div>
+          <div class="bg-white rounded-[2rem] p-6 shadow-soft overflow-x-auto"><h4 class="font-bold mb-4">Riwayat Hasil Ujian</h4><table class="w-full text-left text-sm"><thead><tr class="border-b text-gray-500"><th class="py-3">Ujian</th><th>Mata Pelajaran</th><th>Tanggal</th><th>Benar</th><th>Salah</th><th>Nilai</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="studentResultsTable"></tbody></table></div>
         </div>
 
         <div id="view-pre-exam" class="hide view-transition max-w-2xl mx-auto">
@@ -2398,6 +2407,32 @@ function tampilkanFooterHakcipta(tampilkan) {
     function closeRecordModal(){document.getElementById('recordModal').classList.add('hide');['studentRecordForm','classRecordForm','questionRecordForm'].forEach(id=>document.getElementById(id).classList.add('hide'));editingStudentId=null;editingClassId=null;editingQuestionId=null;}
 
     let cachedAdminQuestions=[];
+    let selectedQuestionIds = new Set();
+    function getFilteredAdminQuestions(){
+      const subject=document.getElementById('filterQuestionSubject').value;
+      const cls=document.getElementById('filterQuestionClass').value;
+      return cachedAdminQuestions.filter(q=>
+        (!subject||String(q.subject||'').toLowerCase()===subject.toLowerCase()) &&
+        (!cls||String(q.classId||'').toLowerCase()===cls.toLowerCase())
+      );
+    }
+    function updateQuestionSelectionUI(visibleQuestions=getFilteredAdminQuestions()){
+      const count=document.getElementById('selectedQuestionCount');
+      if(count) count.textContent=selectedQuestionIds.size+' soal dipilih';
+      const checkAll=document.getElementById('checkAllQuestions');
+      if(checkAll){
+        const visibleIds=visibleQuestions.map(q=>String(q.id));
+        checkAll.checked=visibleIds.length>0&&visibleIds.every(id=>selectedQuestionIds.has(id));
+        checkAll.indeterminate=visibleIds.some(id=>selectedQuestionIds.has(id))&&!checkAll.checked;
+      }
+    }
+    function toggleAllVisibleQuestions(checked){
+      getFilteredAdminQuestions().forEach(q=>{
+        const id=String(q.id);
+        if(checked) selectedQuestionIds.add(id); else selectedQuestionIds.delete(id);
+      });
+      applyQuestionFilters();
+    }
     function uniqueQuestionValues(field) {
       return [...new Set(cachedAdminQuestions.map(q=>String(q[field]||'').trim()).filter(Boolean))]
         .sort((a,b)=>a.localeCompare(b,'id',{sensitivity:'base'}));
@@ -2419,12 +2454,10 @@ function tampilkanFooterHakcipta(tampilkan) {
       if([...classSelect.options].some(o=>o.value===selectedClass)) classSelect.value=selectedClass;
     }
     function applyQuestionFilters(){
-      const subject=document.getElementById('filterQuestionSubject').value;
-      const cls=document.getElementById('filterQuestionClass').value;
-      renderQuestionRows(cachedAdminQuestions.filter(q=>
-        (!subject||String(q.subject||'').toLowerCase()===subject.toLowerCase()) &&
-        (!cls||String(q.classId||'').toLowerCase()===cls.toLowerCase())
-      ));
+      const filtered=getFilteredAdminQuestions();
+      const countLabel=document.getElementById('questionBankCount');
+      if(countLabel) countLabel.textContent=`Menampilkan ${filtered.length} dari ${cachedAdminQuestions.length} soal aktif di Bank Soal`;
+      renderQuestionRows(filtered);
     }
     function populateExamSubjectOptions(subjects, selectedValue) {
       const select=document.getElementById('exSubj');
@@ -2464,19 +2497,37 @@ function tampilkanFooterHakcipta(tampilkan) {
         populateExamSubjectOptions(uniqueQuestionValues('subject'), selectedValue);
       }
     }
-    function renderQuestionRows(active){const tbody=document.getElementById('tableQuestions');tbody.innerHTML='';if(!active.length){tbody.innerHTML='<tr><td colspan="6" class="py-4 text-center text-gray-400">Tidak ada soal sesuai filter.</td></tr>';return;}active.forEach(q=>{const tr=document.createElement('tr');tr.className='border-b border-gray-100';[q.id,q.subject,q.classId||'Semua',q.text,q.points].forEach(v=>{const td=document.createElement('td');td.className='py-3 pr-3';td.textContent=v==null?'-':v;tr.appendChild(td);});const td=document.createElement('td');td.className='py-3 whitespace-nowrap';const edit=document.createElement('button');edit.className='bg-bluePastel text-blue-700 px-3 py-1 rounded-lg mr-1';edit.textContent='Edit';edit.onclick=()=>openQuestionForm(q);const del=document.createElement('button');del.className='bg-red-50 text-red-600 px-3 py-1 rounded-lg';del.textContent='Hapus';del.onclick=()=>deleteQuestion(q);td.append(edit,del);tr.appendChild(td);tbody.appendChild(tr);});}
+    function renderQuestionRows(active){
+      const tbody=document.getElementById('tableQuestions');tbody.innerHTML='';
+      if(!active.length){tbody.innerHTML='<tr><td colspan="7" class="py-4 text-center text-gray-400">Tidak ada soal sesuai filter.</td></tr>';updateQuestionSelectionUI(active);return;}
+      active.forEach(q=>{
+        const tr=document.createElement('tr');tr.className='border-b border-gray-100';
+        const pickCell=document.createElement('td');pickCell.className='py-3 pr-3';
+        const pick=document.createElement('input');pick.type='checkbox';pick.checked=selectedQuestionIds.has(String(q.id));pick.setAttribute('aria-label','Pilih soal '+q.id);
+        pick.onchange=()=>{if(pick.checked)selectedQuestionIds.add(String(q.id));else selectedQuestionIds.delete(String(q.id));updateQuestionSelectionUI(active);};
+        pickCell.appendChild(pick);tr.appendChild(pickCell);
+        [q.id,q.subject,q.classId||'Semua',q.text,q.points].forEach(v=>{const td=document.createElement('td');td.className='py-3 pr-3';td.textContent=v==null?'-':v;tr.appendChild(td);});
+        const td=document.createElement('td');td.className='py-3 whitespace-nowrap';
+        const edit=document.createElement('button');edit.className='bg-bluePastel text-blue-700 px-3 py-1 rounded-lg mr-1';edit.textContent='Edit';edit.onclick=()=>openQuestionForm(q);
+        const del=document.createElement('button');del.className='bg-red-50 text-red-600 px-3 py-1 rounded-lg';del.textContent='Hapus';del.onclick=()=>deleteQuestion(q);
+        td.append(edit,del);tr.appendChild(td);tbody.appendChild(tr);
+      });
+      updateQuestionSelectionUI(active);
+    }
     async function loadAdminQuestions() {
       if (document.getElementById('view-admin-questions').classList.contains('hide')) switchView('view-admin-questions', 'Bank Soal');
       const tbody = document.getElementById('tableQuestions');
-      tbody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-gray-400">Memuat bank soal...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-gray-400">Memuat bank soal...</td></tr>';
       try {
         const result = await callQuestionFunction({ action: 'list' });
         cachedAdminQuestions = (result.questions || []).filter(q => q && q.answerKey);
+        const activeIds = new Set(cachedAdminQuestions.map(q=>String(q.id)));
+        selectedQuestionIds = new Set([...selectedQuestionIds].filter(id=>activeIds.has(id)));
         populateQuestionFilterOptions();
         applyQuestionFilters();
       } catch (err) {
         console.error('Gagal memuat bank soal dari Supabase:', err);
-        tbody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-red-500">Gagal memuat bank soal dari Supabase.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-red-500">Gagal memuat bank soal dari Supabase.</td></tr>';
         showToast('Gagal memuat bank soal: ' + (err && err.message ? err.message : err), 'error');
       }
     }
@@ -2484,7 +2535,7 @@ function tampilkanFooterHakcipta(tampilkan) {
       const sel=document.getElementById('qAnswerKey'), values=['qOptA','qOptB','qOptC','qOptD','qOptE'].map(id=>document.getElementById(id).value.trim()).filter(Boolean);
       const type=document.getElementById('qType').value; sel.multiple=type!=='PG'; sel.size=type==='PG'?1:Math.min(5,Math.max(3,values.length));
       document.getElementById('qKeyHint').textContent=type==='PG'?'(PG: pilih satu jawaban benar; soal diacak)':
-        '(MCMA: pilih beberapa jawaban benar; urutan soal tidak diacak)';
+        '(MCMA: pilih beberapa jawaban benar; urutan soal diacak bersama PG)';
       const selectedValues=Array.isArray(selected)?selected:(selected?(()=>{try{const x=JSON.parse(selected);return Array.isArray(x)?x:[selected]}catch(e){return [selected]}})():[]);
       sel.innerHTML='';values.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;o.selected=selectedValues.includes(v);sel.appendChild(o);});
     }
@@ -2643,10 +2694,11 @@ function tampilkanFooterHakcipta(tampilkan) {
 
     function deleteQuestion(q) {
       showAppConfirm(
-        'Soal ini akan dinonaktifkan dan tidak digunakan pada ujian baru. Riwayat ujian sebelumnya tetap dipertahankan. Lanjutkan?',
+        'Soal ini akan dinonaktifkan dari Bank Soal sehingga tidak dipakai untuk sesi ujian baru. Sesi yang sudah memiliki urutan soal tetap dapat mengakses soal tersebut. Lanjutkan?',
         async () => {
           try {
             const result = await callQuestionFunction({ action: 'delete', question_id: q.id });
+            selectedQuestionIds.delete(String(q.id));
             showToast(result.message || 'Soal berhasil dinonaktifkan.');
             await loadAdminQuestions();
             await loadAdminDashboard(false);
@@ -2656,6 +2708,47 @@ function tampilkanFooterHakcipta(tampilkan) {
         },
         'Nonaktifkan Soal',
         'Ya, Nonaktifkan'
+      );
+    }
+
+    function deleteSelectedQuestions(){
+      const ids=[...selectedQuestionIds];
+      if(!ids.length){showToast('Pilih minimal satu soal terlebih dahulu.','error');return;}
+      showAppConfirm(
+        `${ids.length} soal yang dipilih akan dinonaktifkan dari Bank Soal. Riwayat dan sesi ujian yang sudah memiliki urutan soal tetap dipertahankan. Lanjutkan?`,
+        async()=>{
+          try{
+            const result=await callQuestionFunction({action:'delete-selected',question_ids:ids});
+            selectedQuestionIds.clear();
+            showToast(result.message||`${result.count||ids.length} soal berhasil dinonaktifkan.`);
+            await loadAdminQuestions();
+            await loadAdminDashboard(false);
+          }catch(err){showToast('Gagal menghapus soal terpilih: '+(err&&err.message?err.message:err),'error');}
+        },
+        'Hapus Soal Terpilih',
+        'Ya, Hapus Dipilih'
+      );
+    }
+
+    function deleteAllFilteredQuestions(){
+      const questions=getFilteredAdminQuestions();
+      if(!questions.length){showToast('Tidak ada soal aktif pada filter ini.','error');return;}
+      const subject=document.getElementById('filterQuestionSubject').value;
+      const classId=document.getElementById('filterQuestionClass').value;
+      const scope=[subject||'Semua Mata Pelajaran',classId||'Semua Kelas'].join(' • ');
+      showAppConfirm(
+        `PERHATIAN: seluruh soal aktif pada cakupan ${scope} akan dinonaktifkan. Soal tidak akan dipilih untuk sesi ujian baru. Sesi yang sudah memiliki urutan soal dan riwayat ujian tetap dipertahankan. Pastikan tidak ada jadwal ujian mendatang yang masih membutuhkan soal tersebut. Lanjutkan?`,
+        async()=>{
+          try{
+            const result=await callQuestionFunction({action:'delete-all',subject_id:subject||null,class_id:classId||null});
+            selectedQuestionIds.clear();
+            showToast(result.message||'Soal sesuai filter berhasil dinonaktifkan.');
+            await loadAdminQuestions();
+            await loadAdminDashboard(false);
+          }catch(err){showToast('Gagal menghapus seluruh soal: '+(err&&err.message?err.message:err),'error');}
+        },
+        'Nonaktifkan Semua Soal',
+        'Ya, Nonaktifkan Semua'
       );
     }
 
@@ -3155,14 +3248,14 @@ function tampilkanFooterHakcipta(tampilkan) {
           if(classCompare) return classCompare;
           const examCompare=String(a.examId||a.examName||'').localeCompare(String(b.examId||b.examName||''),'id',{sensitivity:'base'});
           if(examCompare) return examCompare;
-          const genderRank=value=>String(value||'').toLowerCase()==='perempuan'?0:String(value||'').toLowerCase()==='laki-laki'?1:2;
+          const genderRank=value=>{const g=String(value||'').trim().toLowerCase();if(['perempuan','p','female','f'].includes(g))return 0;if(['laki-laki','laki laki','l','male','m'].includes(g))return 1;return 2;};
           const genderCompare=genderRank(a.gender)-genderRank(b.gender);
           if(genderCompare) return genderCompare;
           return String(a.student||'').localeCompare(String(b.student||''),'id',{sensitivity:'base'});
         });
-      const headers=['Nama Siswa','ID Siswa','Kelas','Ujian','Mata Pelajaran','Tanggal Ujian','Nilai','Status KKTP','Jawaban Benar','Jumlah Soal'];
+      const headers=['Nama Siswa','Jenis Kelamin','ID Siswa','Kelas','Ujian','Mata Pelajaran','Tanggal Ujian','Nilai','Status KKTP','Jawaban Benar','Jumlah Soal'];
       const dataRows=rows.map(r=>[
-        r.student??'',r.userId??'',r.classId??'',r.examName??'',r.subject??'',r.dateTime??r.date??'',r.score??'',
+        r.student??'',r.gender??r.jenisKelamin??r.jenis_kelamin??'',r.userId??'',r.classId??'',r.examName??'',r.subject??'',r.dateTime??r.date??'',r.score??'',
         (r.isPassed===true||String(r.isPassed).toLowerCase()==='true'||String(r.isPassed).toLowerCase()==='lulus')?'Lulus':
         (r.isPassed===false||String(r.isPassed).toLowerCase()==='false'||String(r.isPassed).toLowerCase()==='tidak lulus')?'Tidak Lulus':(r.isPassed??''),
         r.correctCount??'',r.questionCount??''
@@ -3170,7 +3263,7 @@ function tampilkanFooterHakcipta(tampilkan) {
       if(format==='xlsx'){
         if(typeof XLSX==='undefined')return showToast('Pustaka Excel belum dimuat. Periksa koneksi internet lalu muat ulang halaman.','error');
         const ws=XLSX.utils.aoa_to_sheet([headers,...dataRows]);
-        ws['!cols']=[{wch:24},{wch:18},{wch:14},{wch:26},{wch:22},{wch:22},{wch:12},{wch:16},{wch:16},{wch:14}];
+        ws['!cols']=[{wch:24},{wch:16},{wch:18},{wch:14},{wch:26},{wch:22},{wch:22},{wch:12},{wch:16},{wch:16},{wch:14}];
         ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:dataRows.length,c:headers.length-1}})};
         const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Laporan Nilai');
         const stamp=new Date().toISOString().slice(0,16).replace(/[-:T]/g,'');
@@ -3189,7 +3282,7 @@ function tampilkanFooterHakcipta(tampilkan) {
 
 
     // --- Student Functions ---
-    let activeExam = {}, activeSessionId = '', questions = [], activeQ = 0, answers = [], flags = [], timerInt, saveInt, sessionCheckInt;
+    let activeExam = {}, activeSessionId = '', lastSubmittedSessionId = '', questions = [], activeQ = 0, answers = [], flags = [], timerInt, saveInt, sessionCheckInt;
     let antiCheatEnabled=false, antiCheatGatePending=false, antiCheatTimerStarted=false;
     let antiCheatLastEvent={}, antiCheatWasHidden=false, antiCheatListenersInstalled=false;
     let activeQuestionGroup='PG';
@@ -3330,7 +3423,7 @@ function tampilkanFooterHakcipta(tampilkan) {
         if (el) el.textContent = '...';
       });
       document.getElementById('studentResultsTable').innerHTML =
-        '<tr><td colspan="7" class="py-4 text-gray-400">Memuat riwayat ujian...</td></tr>';
+        '<tr><td colspan="8" class="py-4 text-gray-400">Memuat riwayat ujian...</td></tr>';
 
       // Mode Google Apps Script lama tetap dipertahankan.
       if (serverMode) {
@@ -3355,7 +3448,7 @@ function tampilkanFooterHakcipta(tampilkan) {
         console.error('Gagal memuat dashboard siswa:', err);
         showStudentExamError(err);
         document.getElementById('studentResultsTable').innerHTML =
-          '<tr><td colspan="7" class="py-4 text-red-500">Gagal memuat riwayat hasil ujian.</td></tr>';
+          '<tr><td colspan="8" class="py-4 text-red-500">Gagal memuat riwayat hasil ujian.</td></tr>';
       }
 
       function renderStudentSummary(data, exams) {
@@ -3393,7 +3486,7 @@ function tampilkanFooterHakcipta(tampilkan) {
         const tbody = document.getElementById('studentResultsTable');
         tbody.innerHTML = '';
         if (!results.length) {
-          tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-gray-400">Belum ada hasil ujian.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" class="py-4 text-gray-400">Belum ada hasil ujian.</td></tr>';
         } else {
           results.slice().reverse().forEach(r => {
             const tr = document.createElement('tr');
@@ -3405,6 +3498,13 @@ function tampilkanFooterHakcipta(tampilkan) {
               td.textContent = value == null ? '-' : String(value);
               tr.appendChild(td);
             });
+            const actionCell=document.createElement('td');actionCell.className='py-3 pr-3';
+            if(r.sessionId){
+              const reviewButton=document.createElement('button');reviewButton.type='button';reviewButton.className='text-xs font-semibold bg-bluePastel text-blue-800 px-3 py-2 rounded-lg';reviewButton.textContent='Pembahasan';
+              reviewButton.onclick=()=>openStudentReviewFromHistory(r);
+              actionCell.appendChild(reviewButton);
+            }else{actionCell.textContent='-';}
+            tr.appendChild(actionCell);
             tbody.appendChild(tr);
           });
         }
@@ -3695,8 +3795,38 @@ function tampilkanFooterHakcipta(tampilkan) {
       gate.classList.remove('hide');
     }
     function hideAntiCheatFullscreenGate(){const gate=document.getElementById('antiCheatFullscreenGate');if(gate)gate.classList.add('hide');}
+    let fullscreenWarningAudioContext=null;
+    function prepareFullscreenWarningAudio(){
+      try{
+        const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+        if(!AudioContextClass)return;
+        if(!fullscreenWarningAudioContext)fullscreenWarningAudioContext=new AudioContextClass();
+        if(fullscreenWarningAudioContext.state==='suspended')fullscreenWarningAudioContext.resume().catch(()=>{});
+      }catch(err){console.warn('Audio peringatan fullscreen tidak tersedia:',err);}
+    }
+    function playFullscreenWarningSound(){
+      try{
+        prepareFullscreenWarningAudio();
+        const ctx=fullscreenWarningAudioContext;
+        if(!ctx||ctx.state!=='running')return;
+        const now=ctx.currentTime;
+        [880,660].forEach((frequency,index)=>{
+          const oscillator=ctx.createOscillator();
+          const gain=ctx.createGain();
+          const start=now+(index*0.18);
+          oscillator.type='sine';
+          oscillator.frequency.setValueAtTime(frequency,start);
+          gain.gain.setValueAtTime(0.0001,start);
+          gain.gain.exponentialRampToValueAtTime(0.16,start+0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0001,start+0.14);
+          oscillator.connect(gain);gain.connect(ctx.destination);
+          oscillator.start(start);oscillator.stop(start+0.15);
+        });
+      }catch(err){console.warn('Suara peringatan fullscreen gagal diputar:',err);}
+    }
     function activateExamFullscreen(){
       if(!isExamRoomActive())return;
+      prepareFullscreenWarningAudio();
       const root=document.documentElement;
       const request=root.requestFullscreen||root.webkitRequestFullscreen||root.msRequestFullscreen;
       if(!request){
@@ -3753,7 +3883,8 @@ function tampilkanFooterHakcipta(tampilkan) {
       document.addEventListener('fullscreenchange',()=>{
         if(!isExamRoomActive()||!antiCheatEnabled)return;
         if(!document.fullscreenElement){
-          recordAntiCheatViolation('fullscreen_exit','Peserta keluar dari mode layar penuh','Pelanggaran: mode layar penuh dinonaktifkan. Aktifkan kembali untuk melanjutkan.');
+          playFullscreenWarningSound();
+          recordAntiCheatViolation('fullscreen_exit','Peserta keluar dari mode layar penuh','PERINGATAN: Anda keluar dari layar penuh. Pelanggaran telah dicatat. Aktifkan kembali layar penuh untuk melanjutkan ujian.');
           antiCheatEnabled=false;showAntiCheatFullscreenGate(true);
         }
       });
@@ -4183,12 +4314,64 @@ function tampilkanFooterHakcipta(tampilkan) {
     }
     function closeSubmitConfirm(){document.getElementById('submitConfirmModal').classList.add('hide');}
     function confirmSubmitNow(){closeSubmitConfirm();forceSubmit();}
-    function closeStudentResult(){document.getElementById('studentResultModal').classList.add('hide');sessionStorage.removeItem('cbt_pre_exam');sessionStorage.setItem('cbt_student_view','view-student-dashboard');loadStudentDashboard();}
+    function closeStudentResult(){document.getElementById('studentResultModal').classList.add('hide');document.getElementById('studentReviewContainer').classList.add('hide');sessionStorage.removeItem('cbt_pre_exam');sessionStorage.setItem('cbt_student_view','view-student-dashboard');loadStudentDashboard();}
     function showStudentResult(res){
       document.getElementById('studentResultMessage').innerText=res&&res.score!==undefined?'Nilai akhir: '+res.score:'Hasil ujian sedang diproses dan belum tersedia.';
       const box=document.getElementById('studentResultDetails');box.innerHTML='';
       if(res&&res.score!==undefined){[['Jawaban benar',res.correctCount],['Jawaban salah',res.wrongCount],['Jumlah soal',res.questionCount],['Poin',String(res.earnedPoints??'-')+' / '+String(res.totalPoints??'-')]].forEach(pair=>{const d=document.createElement('div');d.className='bg-gray-50 rounded-xl p-3';const l=document.createElement('p');l.className='text-xs text-gray-500';l.textContent=pair[0];const v=document.createElement('p');v.className='text-lg font-bold';v.textContent=pair[1]??'-';d.append(l,v);box.appendChild(d);});}
+      const reviewButton=document.getElementById('btnStudentReview');
+      const reviewContainer=document.getElementById('studentReviewContainer');
+      reviewContainer.classList.add('hide');reviewContainer.dataset.loaded='';
+      document.getElementById('studentReviewList').innerHTML='';
+      reviewButton.classList.toggle('hide',serverMode||!lastSubmittedSessionId||!(res&&res.score!==undefined));
+      reviewButton.textContent='Lihat Pembahasan Soal';reviewButton.disabled=false;
       document.getElementById('studentResultModal').classList.remove('hide');
+    }
+    function openStudentReviewFromHistory(result){
+      lastSubmittedSessionId=String(result&&result.sessionId||'');
+      if(!lastSubmittedSessionId){showToast('ID sesi untuk pembahasan tidak tersedia.','error');return;}
+      showStudentResult(result||{});
+    }
+    async function toggleStudentExamReview(){
+      const container=document.getElementById('studentReviewContainer');
+      const button=document.getElementById('btnStudentReview');
+      if(!container.classList.contains('hide')){container.classList.add('hide');button.textContent='Lihat Pembahasan Soal';return;}
+      if(container.dataset.loaded==='true'){container.classList.remove('hide');button.textContent='Sembunyikan Pembahasan';return;}
+      if(!lastSubmittedSessionId){showToast('ID sesi hasil ujian tidak ditemukan.','error');return;}
+      button.disabled=true;button.textContent='Memuat Pembahasan...';
+      try{
+        const result=await callStudentFunction({action:'review-result',sessionId:lastSubmittedSessionId},'student-exam');
+        renderStudentExamReview(result.review||[]);
+        container.dataset.loaded='true';container.classList.remove('hide');button.textContent='Sembunyikan Pembahasan';
+      }catch(err){showToast('Gagal memuat pembahasan: '+(err&&err.message?err.message:err),'error');button.textContent='Coba Muat Pembahasan Lagi';}
+      finally{button.disabled=false;}
+    }
+    function renderStudentExamReview(items){
+      const list=document.getElementById('studentReviewList');list.innerHTML='';
+      document.getElementById('studentReviewCount').textContent=items.length+' soal';
+      if(!items.length){list.textContent='Pembahasan soal belum tersedia.';return;}
+      items.forEach(item=>{
+        const card=document.createElement('section');card.className='rounded-xl border border-gray-200 p-4';
+        const top=document.createElement('div');top.className='flex flex-wrap items-center justify-between gap-2 mb-2';
+        const label=document.createElement('p');label.className='text-sm font-bold';label.textContent='Soal '+item.number+' · '+(item.questionType||'PG');
+        const status=document.createElement('span');status.className='text-xs font-semibold px-3 py-1 rounded-full '+(item.isCorrect?'bg-green-100 text-green-700':'bg-red-100 text-red-700');status.textContent=item.isCorrect?'Benar':'Salah';
+        top.append(label,status);card.appendChild(top);
+        const question=document.createElement('p');question.className='text-sm text-gray-800 whitespace-pre-wrap mb-3';question.textContent=item.text||'(Teks soal tidak tersedia)';question.dir='auto';card.appendChild(question);
+        const options=document.createElement('div');options.className='space-y-2';
+        (item.options||[]).forEach(option=>{
+          const row=document.createElement('div');
+          row.className='rounded-lg border px-3 py-2 text-sm '+(option.correct?'border-green-300 bg-green-50':option.selected?'border-red-300 bg-red-50':'border-gray-100 bg-gray-50');
+          row.dir='auto';
+          const text=document.createElement('span');text.textContent=option.letter+'. '+option.text;row.appendChild(text);
+          const tags=[];if(option.selected)tags.push('Jawaban Anda');if(option.correct)tags.push('Kunci benar');
+          if(tags.length){const tag=document.createElement('span');tag.className='block text-xs font-semibold mt-1 '+(option.correct?'text-green-700':'text-red-700');tag.textContent=tags.join(' · ');row.appendChild(tag);}
+          options.appendChild(row);
+        });
+        card.appendChild(options);
+        const summary=document.createElement('p');summary.className='text-xs text-gray-600 mt-3';summary.textContent='Jawaban Anda: '+(item.studentAnswer||'Tidak dijawab')+' | Kunci: '+(item.correctAnswer||'-')+' | Bobot: '+(item.points||1)+' poin';card.appendChild(summary);
+        list.appendChild(card);
+      });
+      if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise([list]).catch(err=>console.warn('MathJax pembahasan:',err));
     }
     async function forceSubmit() {
       if(submitPending)return;
@@ -4203,6 +4386,7 @@ function tampilkanFooterHakcipta(tampilkan) {
       const payload={userId:currentUser.id,examId:activeExam.id,sessionId:activeSessionId,answers:answers.map((a,i)=>({qId:questions[i].id,ans:Array.isArray(a)?a:a}))};
       const onSuccess=res=>{
         submitPending=false;autoSubmitOnTimeout=false;autoSubmitRetryCount=0;clearTimeout(autoSubmitRetryTimer);
+        lastSubmittedSessionId=payload.sessionId;
         clearLocalAnswerDraft(payload.sessionId);
         activeExam={};activeSessionId='';
         document.getElementById('syncStatus').innerText='🟢 Terhubung';
