@@ -2891,7 +2891,8 @@ function tampilkanFooterHakcipta(tampilkan) {
     async function pollAdminMonitor(forceRender=false) {
       if(!currentUser || currentUser.role!=='admin') return;
       try {
-        const result = await callAdminSupabaseFunction('admin-monitor', { action: 'list', logPage: antiCheatPage, logPageSize: antiCheatPageSize }, 'Monitor sesi');
+        // Polling monitor hanya mengambil data sesi; riwayat anti-cheat dimuat terpisah.
+        const result = await callAdminSupabaseFunction('admin-monitor', { action: 'list' }, 'Monitor sesi');
         monitorErrorShown = false;
         const list = Array.isArray(result.sessions) ? result.sessions : [];
         list.forEach(s=>{
@@ -2917,17 +2918,6 @@ function tampilkanFooterHakcipta(tampilkan) {
         if(forceRender||monitorVisible){
           cachedMonitorSessions = list;
           renderMonitorRows(list);
-          renderAntiCheatLogs((result.logs||[]).map(log=>{
-            const session=list.find(s=>s.sessionId===log.session_id) || {};
-            return {
-              occurredAt:log.occurred_at,
-              student:session.student || log.user_id || 'Siswa',
-              classId:session.classId || '',
-              examName:session.examName || log.exam_id || '-',
-              type:log.violation_type,
-              details:log.details
-            };
-          }), result.logPagination || {});
         }
       } catch(err) {
         if(!monitorErrorShown && (forceRender || !document.getElementById('view-admin-monitor').classList.contains('hide'))){
@@ -3760,12 +3750,15 @@ function tampilkanFooterHakcipta(tampilkan) {
       const tbody=document.getElementById('tableAntiCheatLogs');
       if(tbody)tbody.innerHTML='<tr><td colspan="5" class="py-3 text-gray-400">Memuat riwayat...</td></tr>';
       try{
-        const result=await callAdminSupabaseFunction('admin-monitor',{action:'list',logPage:antiCheatPage,logPageSize:antiCheatPageSize},'Riwayat anti-contek');
-        const sessions=result.sessions||[];
-        const logs=(result.logs||[]).map(log=>{
-          const session=sessions.find(s=>s.sessionId===log.session_id)||{};
-          return {occurredAt:log.occurred_at,student:session.student||log.user_id||'Siswa',classId:session.classId||'',examName:session.examName||log.exam_id||'-',type:log.violation_type,details:log.details};
-        });
+        const result=await callAdminSupabaseFunction('admin-monitor',{action:'logs',logPage:antiCheatPage,logPageSize:antiCheatPageSize},'Riwayat anti-contek');
+        const logs=(result.logs||[]).map(log=>({
+          occurredAt:log.occurred_at,
+          student:log.student_name||log.user_id||'Siswa',
+          classId:log.class_id||'',
+          examName:log.exam_name||log.exam_id||'-',
+          type:log.violation_type,
+          details:log.details
+        }));
         renderAntiCheatLogs(logs,result.logPagination||{});
       }catch(err){
         if(tbody)tbody.innerHTML='<tr><td colspan="5" class="py-3 text-red-500">Gagal memuat riwayat: '+(err&&err.message?String(err.message):'Kesalahan server')+'</td></tr>';
