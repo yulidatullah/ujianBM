@@ -864,6 +864,20 @@ body::after{
     <div class="bg-white rounded-[2rem] p-7 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-soft"><h3 class="text-xl font-bold mb-2">Hasil Ujian</h3><p id="studentResultMessage" class="text-gray-600 mb-4"></p><div id="studentResultDetails" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4"></div><button type="button" id="btnStudentReview" onclick="toggleStudentExamReview()" class="hide w-full mb-3 py-3 bg-bluePastel text-blue-800 rounded-xl font-semibold">Lihat Pembahasan Soal</button><div id="studentReviewContainer" class="hide mb-5 border-t border-gray-100 pt-4"><div class="flex items-center justify-between gap-3 mb-3"><h4 class="font-bold">Pembahasan Jawaban</h4><span id="studentReviewCount" class="text-xs text-gray-500"></span></div><div id="studentReviewList" class="space-y-3"></div></div><button onclick="closeStudentResult()" class="w-full py-3 bg-primary text-white rounded-xl font-semibold">Kembali ke Dashboard</button></div>
   </div>
 
+  <!-- Modal Ganti Password Admin -->
+  <div id="changeAdminPasswordModal" class="fixed inset-0 modal-overlay z-[130] hide flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="changeAdminPasswordTitle">
+    <div class="bg-white rounded-[2rem] p-6 md:p-8 max-w-md w-full shadow-soft view-transition">
+      <div class="flex justify-between items-center mb-5"><h3 id="changeAdminPasswordTitle" class="text-xl font-bold">Ganti Password Admin</h3><button type="button" onclick="closeAdminPasswordModal()" class="text-gray-500 text-2xl" aria-label="Tutup">×</button></div>
+      <p class="text-sm text-gray-500 mb-5">Masukkan password lama, lalu tentukan password baru minimal 8 karakter.</p>
+      <form id="changeAdminPasswordForm" onsubmit="changeAdminPassword(event)" class="space-y-4">
+        <label class="block text-sm font-medium">Password Lama<input id="adminOldPassword" type="password" autocomplete="current-password" required class="border p-3 rounded-xl w-full mt-1"></label>
+        <label class="block text-sm font-medium">Password Baru<input id="adminNewPassword" type="password" autocomplete="new-password" minlength="8" required class="border p-3 rounded-xl w-full mt-1"></label>
+        <label class="block text-sm font-medium">Konfirmasi Password Baru<input id="adminConfirmPassword" type="password" autocomplete="new-password" minlength="8" required class="border p-3 rounded-xl w-full mt-1"></label>
+        <div class="flex justify-end gap-3 pt-2"><button type="button" onclick="closeAdminPasswordModal()" class="px-5 py-3 bg-gray-100 rounded-xl">Batal</button><button id="btnChangeAdminPassword" type="submit" class="px-5 py-3 bg-primary text-white rounded-xl font-semibold">Simpan Password</button></div>
+      </form>
+    </div>
+  </div>
+
  <div id="page-login" class="w-full min-h-screen flex items-center justify-center p-4 relative overflow-hidden view-transition">
 
     <div class="absolute top-[-15%] left-[-10%] w-[500px] h-[500px] bg-primaryLight rounded-full mix-blend-multiply filter blur-[80px] opacity-60"></div>
@@ -964,6 +978,7 @@ body::after{
             <p class="text-xs text-gray-500" id="displayUserRole">Role</p>
           </div>
         </div>
+        <button id="adminChangePasswordBtn" onclick="openAdminPasswordModal()" class="hide w-full py-2 mb-2 bg-white/15 text-current rounded-xl font-medium border border-current/10">🔒 Ganti Password</button>
         <button onclick="logout()" class="w-full py-2 bg-red-50 text-red-500 rounded-xl font-medium">Keluar</button>
       </div>
     </aside>
@@ -1691,6 +1706,8 @@ function downloadTemplate(jenjang) {
       document.getElementById('displayUserName').innerText = currentUser.name;
       document.getElementById('displayUserRole').innerText = currentUser.role === 'admin' ? 'Administrator' : (currentUser.role === 'supervisor' ? 'Pengawas Ujian' : `Siswa ${currentUser.classId}`);
       document.getElementById('userInitial').innerText = currentUser.name.charAt(0).toUpperCase();
+      const changePasswordButton = document.getElementById('adminChangePasswordBtn');
+      if (changePasswordButton) changePasswordButton.classList.toggle('hide', currentUser.role !== 'admin');
       
       const nav = document.getElementById('nav-menu');
       nav.innerHTML = '';
@@ -1802,9 +1819,21 @@ function downloadTemplate(jenjang) {
      }
 
      document.getElementById('statStudents').innerText = result.dashboard.students ?? 0;
-     document.getElementById('statQuestions').innerText = result.dashboard.questions ?? 0;
      document.getElementById('statExams').innerText = result.dashboard.exams ?? 0;
      document.getElementById('statOnline').innerText = result.dashboard.online ?? 0;
+
+     // Jumlah Bank Soal dihitung langsung dari daftar soal aktif, bukan angka cache dashboard.
+     // Dengan demikian setelah semua soal dinonaktifkan, statistik akan menjadi 0.
+     try {
+       const questionResult = await callQuestionFunction({ action: 'list' });
+       const activeQuestionCount = Array.isArray(questionResult.questions)
+         ? questionResult.questions.filter(q => q && q.answerKey && String(q.status || 'Active').toLowerCase() === 'active').length
+         : 0;
+       document.getElementById('statQuestions').innerText = activeQuestionCount;
+     } catch (questionCountError) {
+       console.warn('Jumlah soal aktif belum dapat disinkronkan:', questionCountError);
+       document.getElementById('statQuestions').innerText = result.dashboard.questions ?? 0;
+     }
    } catch (err) {
      console.error('Gagal memuat dashboard:', err);
      statIds.forEach(id => {
@@ -2016,6 +2045,48 @@ function tampilkanFooterHakcipta(tampilkan) {
         throw error;
       }
       return result;
+    }
+
+    function openAdminPasswordModal() {
+      if (!currentUser || currentUser.role !== 'admin') {
+        showToast('Fitur ini hanya dapat digunakan oleh Admin.', 'error');
+        return;
+      }
+      document.getElementById('changeAdminPasswordForm').reset();
+      document.getElementById('changeAdminPasswordModal').classList.remove('hide');
+      document.getElementById('adminOldPassword').focus();
+    }
+
+    function closeAdminPasswordModal() {
+      document.getElementById('changeAdminPasswordModal').classList.add('hide');
+      document.getElementById('changeAdminPasswordForm').reset();
+    }
+
+    async function changeAdminPassword(event) {
+      event.preventDefault();
+      if (!currentUser || currentUser.role !== 'admin') return showToast('Akses khusus Admin.', 'error');
+      const oldPassword = document.getElementById('adminOldPassword').value;
+      const newPassword = document.getElementById('adminNewPassword').value;
+      const confirmPassword = document.getElementById('adminConfirmPassword').value;
+      const button = document.getElementById('btnChangeAdminPassword');
+      if (newPassword.length < 8) return showToast('Password baru minimal 8 karakter.', 'error');
+      if (newPassword !== confirmPassword) return showToast('Konfirmasi password baru tidak cocok.', 'error');
+      if (oldPassword === newPassword) return showToast('Password baru harus berbeda dari password lama.', 'error');
+      button.disabled = true;
+      button.innerText = 'Menyimpan...';
+      try {
+        const result = await callAdminSupabaseFunction('change-admin-password', {
+          current_password: oldPassword,
+          new_password: newPassword
+        }, 'Ganti password Admin');
+        closeAdminPasswordModal();
+        showToast(result.message || 'Password Admin berhasil diperbarui. Silakan login kembali pada sesi berikutnya.');
+      } catch (err) {
+        showToast('Gagal mengganti password: ' + (err && err.message ? err.message : err), 'error');
+      } finally {
+        button.disabled = false;
+        button.innerText = 'Simpan Password';
+      }
     }
 
     // Pemanggil Edge Function Supabase untuk modul Jadwal Ujian dan Bank Soal.
