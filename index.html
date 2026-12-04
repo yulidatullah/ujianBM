@@ -1012,6 +1012,7 @@ body::after{
               <div class="flex items-center gap-3">
                 <span id="studentFilterCount" class="text-xs text-gray-500"></span>
                 <button id="btnResetStudentFilters" type="button" onclick="resetStudentFilters()" class="bg-gray-100 text-gray-600 px-3 py-2 rounded-xl text-sm font-medium">Reset Filter</button>
+                <button id="btnExportStudents" type="button" onclick="exportAdminStudents()" class="bg-green-50 text-green-700 px-4 py-2 rounded-xl text-sm font-medium">⬇️ Download Excel</button>
                 <button id="btnDeleteSelectedStudents" onclick="deleteSelectedStudents()" class="bg-red-50 text-red-600 px-4 py-2 rounded-xl text-sm font-medium">🗑 Hapus Permanen yang Dipilih</button>
               </div>
             </div>
@@ -2099,6 +2100,59 @@ function tampilkanFooterHakcipta(tampilkan) {
       if (classSelect) classSelect.value = '';
       if (nameInput) nameInput.value = '';
       filterAdminStudents();
+    }
+
+    // Ekspor mengikuti pilihan kelas; pilihan "Semua Kelas" mengekspor seluruh data siswa.
+    // Filter nama hanya untuk tampilan tabel dan tidak membatasi file unduhan.
+    function exportAdminStudents() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Pustaka Excel belum dimuat. Periksa koneksi internet lalu muat ulang halaman.', 'error');
+        return;
+      }
+      if (!Array.isArray(adminStudentsCache) || !adminStudentsCache.length) {
+        showToast('Belum ada data siswa yang dapat diunduh.', 'error');
+        return;
+      }
+
+      const classSelect = document.getElementById('filterStudentClass');
+      const selectedClass = classSelect ? String(classSelect.value || '').trim() : '';
+      const exportRows = adminStudentsCache
+        .filter(student => !selectedClass || String(student.class_id || '').trim() === selectedClass)
+        .slice()
+        .sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || ''), 'id', { numeric: true, sensitivity: 'base' }));
+
+      if (!exportRows.length) {
+        showToast(selectedClass ? `Tidak ada siswa pada kelas ${selectedClass}.` : 'Tidak ada data siswa yang dapat diunduh.', 'error');
+        return;
+      }
+
+      const rows = [
+        ['No', 'Nama Siswa', 'Username/NIS', 'Kelas', 'Jenis Kelamin', 'Status'],
+        ...exportRows.map((student, index) => [
+          index + 1,
+          student.full_name || '',
+          student.username || '',
+          student.class_id || '',
+          student.gender || student.jenis_kelamin || '-',
+          studentsArchiveMode ? 'Arsip Lama' : (student.status === 'Active' ? 'Aktif' : 'Nonaktif')
+        ])
+      ];
+
+      const worksheet = XLSX.utils.aoa_to_sheet(rows);
+      worksheet['!cols'] = [
+        { wch: 7 }, { wch: 30 }, { wch: 20 },
+        { wch: 14 }, { wch: 18 }, { wch: 14 }
+      ];
+      worksheet['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: rows[0].length - 1 } }) };
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Data Siswa');
+
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+      const classSuffix = selectedClass ? selectedClass.replace(/[^a-zA-Z0-9_-]/g, '_') : 'Seluruh_Kelas';
+      const archiveSuffix = studentsArchiveMode ? '_Arsip' : '';
+      XLSX.writeFile(workbook, `Data_Siswa_${classSuffix}${archiveSuffix}_${stamp}.xlsx`);
+      showToast(`${exportRows.length} data siswa berhasil disiapkan untuk diunduh.`);
     }
 
     function renderAdminStudents(students) {
